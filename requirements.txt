@@ -1,0 +1,7 @@
+# thai_asr.py - what transcribing needs (Python 3.10-3.12, CPU only, no torch)
+faster-whisper==1.2.1
+ctranslate2==4.9.3
+# av 19 breaks faster-whisper 1.2.1 - keep 18.1.0
+av==18.1.0
+numpy>=1.24
+huggingface_hub>=0.23

@@ -1,0 +1,5 @@
+# setup_model.py - only to download + convert the model once (adds ~1 GB; can be uninstalled afterwards)
+--extra-index-url https://download.pytorch.org/whl/cpu
+-r requirements.txt
+torch
+transformers

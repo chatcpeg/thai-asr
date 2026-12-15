@@ -6,19 +6,31 @@ r"""thai_asr - this PC's standard speech-to-text (Thai first). OpenThai2.1 ASR O
     python thai_asr.py clip.mp4 --stdout                   -> text on stdout only (for AI / pipes), nothing written
     import thai_asr; r = thai_asr.transcribe("clip.mp4")   -> dict (see transcribe())
 
-Run with the venv that has the packages:  D:\Comfy-Desktop\ComfyUI-Shared\output\openthai-asr\venv\Scripts\python.exe
+Install: install.bat (or pip install -r requirements.txt, then python setup_model.py) - see README.md.
 Method (measured, see README.md): audio is cut at pauses into pieces of 28 s or less and each piece is decoded without
 VAD and without timestamp tokens, no_repeat_ngram_size 16. Word times come from the model's alignment heads.
 Exit codes: 0 all done · 1 some files failed · 2 bad arguments / nothing to do · 3 model or packages missing
 """
 import argparse, io, json, os, re, sys, time
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.normcase(os.path.abspath(os.path.join(HERE, "..", "..")))          # D:\AntigravityRepo
+# the author's PC keeps code in D:\AntigravityRepo (Google Drive sync, code only) and big files under ...\output
+_DEV_REPO = os.path.normcase(r"D:\AntigravityRepo")
+REPO = _DEV_REPO if os.path.normcase(HERE).startswith(_DEV_REPO + os.sep) else None
 OUT_ROOT = os.environ.get("THAI_ASR_OUT") or r"D:\Comfy-Desktop\ComfyUI-Shared\output\thai-asr"
-OPENTHAI_DIR = os.environ.get("THAI_ASR_MODEL_DIR") or r"D:\Comfy-Desktop\ComfyUI-Shared\output\openthai-asr\ct2_model"
-VENV_PY = r"D:\Comfy-Desktop\ComfyUI-Shared\output\openthai-asr\venv\Scripts\python.exe"
+_DEV_MODEL = r"D:\Comfy-Desktop\ComfyUI-Shared\output\openthai-asr\ct2_model"
+
+
+def _model_dir():
+    """THAI_ASR_MODEL_DIR, else ./model (setup_model.py puts it there), else the author's PC path"""
+    for d in (os.environ.get("THAI_ASR_MODEL_DIR"), os.path.join(HERE, "model"), _DEV_MODEL):
+        if d and os.path.isfile(os.path.join(d, "model.bin")):
+            return d
+    return os.environ.get("THAI_ASR_MODEL_DIR") or os.path.join(HERE, "model")
+
+
+OPENTHAI_DIR = _model_dir()
 SR = 16000
 MAX_PIECE_S = 28.0
 LINE_GAP_S = 0.5                       # a pause this long starts a new line in the .txt
@@ -109,7 +121,8 @@ def load_model(name="openthai", threads=None):
     if key not in _MODELS:
         path = OPENTHAI_DIR if name == "openthai" else name
         if name == "openthai" and not os.path.isfile(os.path.join(OPENTHAI_DIR, "model.bin")):
-            raise FileNotFoundError("ไม่พบโมเดล OpenThai ที่ %s (วิธีสร้าง: tools/openthai-share/README.md)" % OPENTHAI_DIR)
+            raise FileNotFoundError("ไม่พบโมเดล OpenThai ที่ %s - ติดตั้งด้วย install.bat หรือ "
+                                    "python setup_model.py (ดู README.md)" % OPENTHAI_DIR)
         kw = dict(device="cpu", compute_type="int8", cpu_threads=threads)
         try:
             _MODELS[key] = WhisperModel(path, local_files_only=not os.path.isdir(path), **kw)
@@ -179,7 +192,7 @@ def _segmenter():
     if not _SEG:
         try:
             import tempfile
-            sys.path.insert(0, os.path.join(os.path.dirname(HERE), "thai-reading"))
+            sys.path.insert(0, os.environ.get("THAI_READING_DIR") or os.path.join(os.path.dirname(HERE), "thai-reading"))
             import thai_read
             my = os.path.join(tempfile.gettempdir(), "thai_asr_no_my_readings.txt")       # never created
             _SEG.append(thai_read.Reader(style="dict", my_file=my).segment)
@@ -329,13 +342,13 @@ def to_txt(r, times):
 
 
 def out_base(src, out_dir):
-    r"""where <name>_ถอดเสียง.* goes: --out-dir, else beside the source - unless the source is inside D:\AntigravityRepo
-    (code only, Google Drive sync), then the same relative path under OUT_ROOT"""
+    r"""where <name>_ถอดเสียง.* goes: --out-dir, else beside the source - except on the author's PC, where a source
+    inside D:\AntigravityRepo (code only, Google Drive sync) writes to the same relative path under OUT_ROOT"""
     stem = os.path.splitext(os.path.basename(src))[0] + SUFFIX
     if out_dir:
         return os.path.join(out_dir, stem)
     d = os.path.dirname(os.path.abspath(src))
-    if os.path.normcase(d) == REPO or os.path.normcase(d).startswith(REPO + os.sep):
+    if REPO and (os.path.normcase(d) == REPO or os.path.normcase(d).startswith(REPO + os.sep)):
         d = os.path.join(OUT_ROOT, os.path.relpath(d, REPO))
     return os.path.join(d, stem)
 
@@ -408,7 +421,8 @@ def main(argv=None):
     try:
         import faster_whisper  # noqa: F401
     except ImportError:
-        err("Python ตัวนี้ไม่มี faster-whisper (%s)\n  ใช้ตัวนี้แทน: %s" % (sys.executable, VENV_PY))
+        err("Python ตัวนี้ไม่มี faster-whisper (%s)\n  ติดตั้ง: install.bat หรือ pip install -r requirements.txt "
+            "(ดู README.md)" % sys.executable)
         return 3
     lang = None if a.lang == "auto" else a.lang
     try:

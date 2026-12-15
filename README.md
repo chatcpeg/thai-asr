@@ -1,106 +1,131 @@
-# ThaiASR — ตัวถอดเสียงมาตรฐานของเครื่องนี้
+# ThaiASR — ถอดเสียงพูดภาษาไทยเป็นข้อความ บนเครื่องตัวเอง
 
-> **เจ้าของสั่ง 2026-12-14: ถอดเสียงพูด (ไทยเป็นหลัก) ในเครื่องนี้ให้ใช้ตัวนี้**
-> ทั้งคนที่ลากไฟล์เอง และ AI ที่เขียนสคริปต์ / ทำงานให้
+ลากไฟล์เสียงหรือวิดีโอมาวาง ได้ไฟล์ข้อความ (`.txt`) ซับไตเติล (`.srt`) หรือ `.json` ที่มีเวลาของทุกคำ
 
-ถอดเสียงจากไฟล์เสียงหรือวิดีโอเป็นข้อความ ด้วยโมเดล **OpenThai2.1 ASR Offline** ของ iApp
-(อันดับ 1 บน Thai ASR Leaderboard ในกลุ่มโมเดลที่รันในเครื่องได้) รันบน CPU ไม่แย่ง GPU กับ ComfyUI
-ไม่ต้องต่อเน็ต และไม่ส่งไฟล์ออกไปไหน
+- ใช้โมเดล **OpenThai2.1 ASR Offline** ของ iApp (อันดับ 1 บน Thai ASR Leaderboard ในกลุ่มโมเดลที่รันในเครื่องได้)
+  ผ่าน [faster-whisper](https://github.com/SYSTRAN/faster-whisper)
+- **รันบน CPU** ไม่ต้องมีการ์ดจอ · **ไม่ส่งไฟล์ออกไปไหน** (ต่อเน็ตแค่ตอนติดตั้ง)
+- ผิดน้อยกว่า Whisper large-v3-turbo แบบปกติ 3–10 เท่ากับเสียงไทย (ผลวัดอยู่หัวข้อ "ทำไมแม่นกว่า")
+- ขึ้นบรรทัดใหม่ตรงที่ผู้พูดหยุด ไม่ใช่ข้อความยาวติดกันทั้งไฟล์
+- ใช้ได้ 3 แบบ: **ลากไฟล์ใส่ `.bat`** (Windows) · **คำสั่ง CLI** · **`import` ใน Python**
+
+| ไฟล์ | คืออะไร |
+|---|---|
+| `ThaiASR.bat` | ลากไฟล์มาวางเพื่อถอดเสียง (Windows) |
+| `thai_asr.py` | ตัวโปรแกรม ใช้เป็น CLI หรือ import ก็ได้ |
+| `install.bat` | ติดตั้งทุกอย่างในคลิกเดียว (Windows) |
+| `setup_model.py` | ดาวน์โหลดโมเดลแล้วแปลงให้ faster-whisper ใช้ได้ |
+| `requirements.txt` | package ที่ใช้ตอนถอดเสียง |
+| `requirements-model.txt` | package เพิ่มเติมที่ใช้แค่ตอนแปลงโมเดลครั้งแรก (torch CPU + transformers) |
+
+โมเดล (1.6 GB) ไม่ได้อยู่ใน repo นี้ เพราะใหญ่เกินกว่าที่ GitHub รับได้ ตอนติดตั้งจะดาวน์โหลดจาก Hugging Face ให้เอง
 
 ---
 
-## 1. สำหรับคน (ใช้เอง ไม่ต้องพิมพ์คำสั่ง)
+## ติดตั้ง
 
-### ถอดเสียงไฟล์เดียวหรือหลายไฟล์
-1. เปิดโฟลเดอร์ `D:\AntigravityRepo\tools\thai-asr\`
-2. **ลากไฟล์เสียงหรือวิดีโอ** (ลากหลายไฟล์หรือทั้งโฟลเดอร์ได้) **มาวางบน `ThaiASR.bat`**
-3. รอจนหน้าต่างดำขึ้น `-> ...txt` แล้วกดปุ่มใดก็ได้เพื่อปิด
-4. ได้ไฟล์ **`<ชื่อเดิม>_ถอดเสียง.txt`** อยู่ข้างไฟล์ต้นฉบับ
+ต้องมี **Python 3.10–3.12** ([python.org](https://www.python.org/downloads/)) · พื้นที่ว่าง ~6 GB ระหว่างติดตั้ง (เหลือ ~3 GB หลังเสร็จ)
+· ใช้เวลา 10–30 นาทีตามความเร็วเน็ต
 
-ถ้าดับเบิลคลิก `ThaiASR.bat` เฉย ๆ หน้าต่างจะให้ลากไฟล์มาวางในหน้าต่างแล้วกด Enter
+### Windows — คลิกเดียว
+1. ดาวน์โหลด repo (ปุ่ม **Code → Download ZIP** แล้วแตกไฟล์ หรือ `git clone`)
+2. ดับเบิลคลิก **`install.bat`** แล้วรอจนขึ้น `Done.`
 
-**ข้อยกเว้น:** ถ้าไฟล์ต้นฉบับอยู่ใน `D:\AntigravityRepo` (โฟลเดอร์ที่ sync กับ Google Drive และเก็บแค่โค้ด)
-ผลจะไปอยู่ที่ `D:\Comfy-Desktop\ComfyUI-Shared\output\thai-asr\<path เดิม>\` แทน
+สคริปต์จะสร้าง `.venv\` (Python + package) และ `model\` (โมเดล) ไว้ในโฟลเดอร์เดียวกัน ย้ายทั้งโฟลเดอร์ไปที่อื่นได้
 
-### ทำให้ใช้ง่ายขึ้น (ทำครั้งเดียว)
-ใส่ ThaiASR ไว้ในเมนูคลิกขวา → **Send to** (ส่งไปยัง) — คลิกขวาไฟล์ไหนก็ถอดเสียงได้เลย
-เปิด PowerShell แล้ววางคำสั่งนี้:
-
-```powershell
-$s = (New-Object -ComObject WScript.Shell).CreateShortcut("$env:APPDATA\Microsoft\Windows\SendTo\ถอดเสียง (ThaiASR).lnk"); $s.TargetPath = "D:\AntigravityRepo\tools\thai-asr\ThaiASR.bat"; $s.Save()
+### ทำเอง / Linux / macOS / สำหรับ AI
+```bash
+git clone https://github.com/chatcpeg/thai-asr.git
+cd thai-asr
+python -m venv .venv
+# Windows: .venv\Scripts\activate      Linux/macOS: source .venv/bin/activate
+pip install -r requirements-model.txt   # = requirements.txt + torch CPU + transformers
+python setup_model.py                   # ดาวน์โหลด ~3.2 GB แล้วแปลงเป็น ./model (~1.6 GB)
+pip uninstall -y torch transformers     # (ไม่บังคับ) คืนพื้นที่ ~1 GB หลังแปลงเสร็จ
 ```
+- ใช้แค่ `requirements.txt` ได้ถ้ามีโมเดลที่แปลงแล้วอยู่ก่อน (ชี้ด้วย `THAI_ASR_MODEL_DIR`)
+- **ต้องใช้ `av==18.1.0`** — av 19 ใช้กับ faster-whisper 1.2.1 ไม่ได้ (pin ไว้ใน requirements แล้ว)
+- ถ้าโหลดโมเดลจาก Hugging Face ไว้แล้ว: `python setup_model.py --from <โฟลเดอร์>` · เก็บโมเดลที่อื่น: `--out <โฟลเดอร์>`
+  แล้วตั้ง `THAI_ASR_MODEL_DIR` ชี้ไปที่นั่น
+- ไฟล์ที่ PyAV อ่านไม่ได้ สคริปต์จะลองใช้ `ffmpeg` (ถ้ามีใน PATH)
 
-จากนั้นคลิกขวาไฟล์เสียง/วิดีโอ → Show more options → Send to → **ถอดเสียง (ThaiASR)**
+---
 
-### อยากได้แบบอื่น (พิมพ์คำสั่งใน PowerShell / cmd)
+## วิธีใช้ — สำหรับคน
+
+### ลากไฟล์ (Windows)
+1. **ลากไฟล์เสียงหรือวิดีโอ** (หลายไฟล์ หรือทั้งโฟลเดอร์ก็ได้) **มาวางบน `ThaiASR.bat`**
+2. รอจนหน้าต่างขึ้น `-> ...txt` แล้วกดปุ่มใดก็ได้เพื่อปิด
+3. ได้ **`<ชื่อเดิม>_ถอดเสียง.txt`** อยู่ข้างไฟล์ต้นฉบับ
+
+ดับเบิลคลิก `ThaiASR.bat` เฉย ๆ ก็ได้ หน้าต่างจะให้ลากไฟล์มาวางแล้วกด Enter
+
+**ใส่ในเมนูคลิกขวา → Send to** (ทำครั้งเดียว) — เปิด PowerShell ในโฟลเดอร์นี้แล้ววาง:
 ```powershell
-D:\AntigravityRepo\tools\thai-asr\ThaiASR.bat "D:\คลิป\สัมภาษณ์.mp4" --times
+$s = (New-Object -ComObject WScript.Shell).CreateShortcut("$env:APPDATA\Microsoft\Windows\SendTo\ถอดเสียง (ThaiASR).lnk"); $s.TargetPath = (Resolve-Path .\ThaiASR.bat).Path; $s.Save()
+```
+จากนั้นคลิกขวาไฟล์ → Show more options → Send to → **ถอดเสียง (ThaiASR)**
+
+### ตัวเลือก (ใส่ต่อท้ายคำสั่ง)
+```powershell
+.\ThaiASR.bat "D:\คลิป\สัมภาษณ์.mp4" --times --format txt,srt
 ```
 | ตัวเลือก | ได้อะไร |
 |---|---|
 | `--times` | ใส่เวลา `[นาที:วินาที]` หน้าทุกบรรทัด |
-| `--format txt,srt` | ได้ซับไตเติล `.srt` ด้วย (เอาไปใส่ในโปรแกรมตัดต่อ / YouTube ได้) |
+| `--format txt,srt` | ได้ซับไตเติล `.srt` ด้วย (ใส่ในโปรแกรมตัดต่อ / YouTube ได้) |
 | `--format txt,srt,json` | ได้ `.json` ที่มีเวลาของทุกคำด้วย |
-| `--out-dir D:\ผลถอดเสียง` | เก็บผลทุกไฟล์ไว้ในโฟลเดอร์เดียว แทนข้างไฟล์ต้นฉบับ |
-| `--recursive` | ใส่โฟลเดอร์แล้วให้หาในโฟลเดอร์ย่อยด้วย |
-| `--skip-done` | ข้ามไฟล์ที่ถอดไว้แล้ว (ใช้ตอนถอดทั้งโฟลเดอร์ซ้ำ) |
-| `--lang en` | เสียงภาษาอังกฤษล้วน |
-| `--model large-v3-turbo` | **ภาษาอื่นที่ไม่ใช่ไทย/อังกฤษ** (จีน ญี่ปุ่น เกาหลี ...) ใช้ตัวนี้ + `--lang auto` หรือ `--lang zh` ฯลฯ |
+| `--out-dir D:\ผลถอดเสียง` | เก็บผลไว้ในโฟลเดอร์เดียว แทนข้างไฟล์ต้นฉบับ |
+| `--recursive` | ใส่โฟลเดอร์แล้วหาในโฟลเดอร์ย่อยด้วย |
+| `--skip-done` | ข้ามไฟล์ที่ถอดไว้แล้ว |
+| `--lang en` | เสียงภาษาอังกฤษล้วน (`--lang auto` = ให้โมเดลเดาเอง) |
+| `--model large-v3-turbo` | **ภาษาอื่นที่ไม่ใช่ไทย/อังกฤษ** (จีน ญี่ปุ่น เกาหลี ...) — ดาวน์โหลด Whisper ให้เองครั้งแรก |
+| `--threads 8` | จำนวน CPU thread (ค่าเริ่มต้น ครึ่งหนึ่งของคอร์ 4–16) |
 
-ตั้งค่าถาวรได้ด้วยตัวแปรสภาพแวดล้อม (ใช้กับการลากไฟล์ด้วย): `THAI_ASR_TIMES=1`, `THAI_ASR_FORMAT=txt,srt`,
-`THAI_ASR_LANG`, `THAI_ASR_MODEL`, `THAI_ASR_NOPAUSE=1` (ไม่ต้องรอกดปุ่มตอนจบ)
+ตั้งค่าถาวรด้วยตัวแปรสภาพแวดล้อม (มีผลกับการลากไฟล์ด้วย): `THAI_ASR_TIMES=1` · `THAI_ASR_FORMAT=txt,srt`
+· `THAI_ASR_LANG` · `THAI_ASR_MODEL` · `THAI_ASR_MODEL_DIR` · `THAI_ASR_PY` (python.exe ที่ `.bat` ใช้)
+· `THAI_ASR_NOPAUSE=1` (ไม่ต้องรอกดปุ่มตอนจบ)
 
-### ผลที่ได้หน้าตาแบบนี้
+### ผลที่ได้
 ```
 [00:00] เพื่อนบางคนตอนเรามีปัญหาหายเงียบเลย
 [00:04] โทรไปก็ไม่รับทักไปก็อ่านไม่ตอบ
 ```
-- ขึ้นบรรทัดใหม่ทุกครั้งที่ผู้พูดหยุดเกินครึ่งวินาที
-- โมเดลนี้เขียนภาษาไทย**แทบไม่เว้นวรรค** (ต่างจาก Whisper) ข้อความเลยติดกันยาว — เนื้อความถูกต้องกว่าแต่อ่านเพลินน้อยกว่านิดหน่อย
-- คำภาษาอังกฤษในประโยคไทยจะเขียนเป็นตัวอังกฤษ
-- จุดขึ้นบรรทัดบางที่คลาดไปหนึ่งคำ (เวลาของโมเดลคลาดเล็กน้อย) — ข้อความครบ แค่ตัดผิดที่
+- ขึ้นบรรทัดใหม่เมื่อผู้พูดหยุดเกินครึ่งวินาที (บางจุดคลาดไปหนึ่งคำ ข้อความยังครบ)
+- โมเดลนี้เขียนไทย**แทบไม่เว้นวรรค** · คำภาษาอังกฤษในประโยคไทยเขียนเป็นตัวอังกฤษ
+- ไม่แยกว่าใครพูด
 
 ---
 
-## 2. สำหรับ AI (session ของ Claude / สคริปต์)
+## วิธีใช้ — สำหรับ AI / สคริปต์
 
-**กติกา:** งานไหนต้องการ "ข้อความจากเสียงพูด" ในเครื่องนี้ → ใช้ตัวนี้ อย่าเขียนตัวถอดเสียงใหม่
-อย่าเรียก `WhisperModel("large-v3-turbo")` เองสำหรับเสียงไทย (ผิดมากกว่า 3–10 เท่า ดูหัวข้อ 3)
+ใช้ Python ของ `.venv` (หรือ venv ที่ติดตั้ง `requirements.txt` แล้ว)
 
-### Python ที่ต้องใช้
-```
-D:\Comfy-Desktop\ComfyUI-Shared\output\openthai-asr\venv\Scripts\python.exe
-```
-มี faster-whisper 1.2.1 + **av 18.1.0** (av 19 พังกับ faster-whisper 1.2.1) + numpy ครบ — Python ตัวอื่นของเครื่องไม่มี
-
-### เรียกจาก shell (ง่ายสุด)
+### CLI
 ```bash
-PY=/d/Comfy-Desktop/ComfyUI-Shared/output/openthai-asr/venv/Scripts/python.exe
-T=/d/AntigravityRepo/tools/thai-asr/thai_asr.py
-
-$PY $T clip.mp4 --stdout                        # ข้อความออก stdout อย่างเดียว ไม่เขียนไฟล์ (ความคืบหน้าออก stderr)
-$PY $T clip.mp4 --stdout --format json          # JSON เต็ม (มีเวลาทุกคำ) ออก stdout
-$PY $T clip.mp4 --format txt,srt,json --out-dir <โฟลเดอร์ใน output>   # เขียนไฟล์
-$PY $T <โฟลเดอร์> --recursive --skip-done --format json --out-dir ...  # ทั้งโฟลเดอร์
+PY=.venv/Scripts/python.exe        # Linux/macOS: .venv/bin/python
+$PY thai_asr.py clip.mp4 --stdout                      # ข้อความออก stdout อย่างเดียว ไม่เขียนไฟล์ (ความคืบหน้าออก stderr)
+$PY thai_asr.py clip.mp4 --stdout --format json        # JSON เต็ม (มีเวลาทุกคำ) ออก stdout
+$PY thai_asr.py clip.mp4 --format txt,srt,json --out-dir out/
+$PY thai_asr.py folder/ --recursive --skip-done --format json --out-dir out/
 ```
-- สคริปต์ตั้ง stdout เป็น UTF-8 ให้เอง — ตัวที่รับต่อ (pipe / subprocess) ต้องอ่านเป็น UTF-8
-- ไฟล์ยาว: รันแบบ background (ดูความเร็วหัวข้อ 5)
+- stdout เป็น UTF-8 เสมอ — ตัวที่รับต่อ (pipe / subprocess) ต้องอ่านเป็น UTF-8
 - **exit code:** `0` สำเร็จทุกไฟล์ · `1` บางไฟล์ไม่สำเร็จ · `2` argument ผิด / ไม่มีไฟล์ · `3` ไม่มีโมเดลหรือ package
-- ห้ามเขียนผลลง `D:\AntigravityRepo` — ถ้าไม่ใส่ `--out-dir` แล้วไฟล์ต้นฉบับอยู่ใน repo สคริปต์ย้ายไป `output\thai-asr\` ให้เอง
+- ไฟล์ยาวใช้เวลา ~25 วินาทีต่อเสียง 1 นาที — ควรรันแบบ background
 
-### เรียกจาก Python (import)
+### Python
 ```python
-import sys; sys.path.insert(0, r"D:\AntigravityRepo\tools\thai-asr")
+import sys; sys.path.insert(0, "path/to/thai-asr")
 import thai_asr
-r = thai_asr.transcribe(r"D:\...\clip.mp4")            # lang="th", model="openthai" เป็นค่าเริ่มต้น
+r = thai_asr.transcribe("clip.mp4")                    # lang="th", model="openthai" เป็นค่าเริ่มต้น
 r["text"]                                              # ข้อความทั้งหมด ขึ้นบรรทัดตามช่วงหยุดพูด
 for line in r["lines"]: line["start"], line["end"], line["text"]
 for seg in r["segments"]:                              # ท่อนละไม่เกิน 28 วิ (ตัดตรงช่วงเงียบ)
     for w in seg["words"]: w["start"], w["end"], w["word"], w["prob"]
 thai_asr.to_srt(r["segments"])                         # สตริง .srt
 ```
-ต้องรันด้วย Python ของ venv ข้างบน · โมเดลโหลดครั้งเดียวแล้ว cache ไว้ (เรียกหลายไฟล์ต่อกันได้เร็ว)
-· ถ้าโค้ดของงานรันใน venv อื่น → เรียกผ่าน `subprocess` + `--stdout --format json` แทน import
+โมเดลโหลดครั้งเดียวแล้ว cache ไว้ เรียกหลายไฟล์ต่อกันได้เร็ว · ถ้าโค้ดของคุณรันใน venv อื่น ให้เรียกผ่าน
+`subprocess` + `--stdout --format json` แทน import
 
 ### โครงสร้าง JSON
 ```json
@@ -111,75 +136,60 @@ thai_asr.to_srt(r["segments"])                         # สตริง .srt
  "lines": [{"start": 0.0, "end": 1.25, "text": "เพื่อนบางคนตอน"}],
  "text": "เพื่อนบางคนตอน\nเรามีปัญหาหายเงียบเลย\n..."}
 ```
-- เวลาเป็นวินาทีของทั้งไฟล์ · เวลาคำมาจาก alignment heads ของโมเดล คลาดได้ราว ±0.2 วิ
-- `words` = คำตามพจนานุกรมของ `thai-reading` (ไม่ใช่เศษ token ของโมเดล) · `space` = โมเดลเว้นวรรคก่อนคำนี้
-  · `pause` = ผู้พูดหยุด ≥ 0.5 วิ ก่อนคำนี้ (วัดจากระดับเสียงจริง)
-
-### งานเฉพาะทางที่มีเครื่องมือแยกแล้ว
-- ตรวจเสียงพากย์ H3 เทียบกับบทอ่าน → `tools\voice-check` (ใช้ OpenThai ตั้งแต่ 1.1.0)
-- ชุดพกพาส่งให้คนอื่น (มี Python + โมเดลในตัว) → `D:\Comfy-Desktop\ComfyUI-Shared\output\whisper-share\OpenThaiASR.zip`
-  สร้างใหม่ด้วย `tools\whisper-share\build.py --openthai`
-- เสียงร้องเพลง / ภาษาจีน / เกาหลี: เครื่องมือเดิมในโปรเจกต์นั้น ๆ (YUE2 lyricsync, Yue2_H3 asr_ko ฯลฯ) ใช้ของมันต่อ
-  — OpenThai ถูกฝึกมาสำหรับไทย/อังกฤษเท่านั้น
-- สคริปต์เก่าในโปรเจกต์ต่าง ๆ ที่ยังเรียก Whisper เองสำหรับเสียงไทย ยังไม่ได้เปลี่ยน — ถ้าจะแก้ตัวไหน ให้เปลี่ยนมาเรียกตัวนี้
+- เวลาเป็นวินาทีของทั้งไฟล์ · เวลาคำคลาดได้ราว ±0.2 วิ
+- `space` = โมเดลเว้นวรรคก่อนคำนี้ · `pause` = ผู้พูดหยุด ≥ 0.5 วิ ก่อนคำนี้ (วัดจากระดับเสียงจริง)
+- `words` ตัดคำด้วยพจนานุกรมของ [thai-reading](https://github.com/chatcpeg/thai-reading) ถ้ามีอยู่ข้าง ๆ
+  (`../thai-reading` หรือตั้ง `THAI_READING_DIR`) — ไม่มีก็ใช้ได้ จะตัดเป็นกลุ่มตัวอักษรแทน
 
 ---
 
-## 3. ทำไมใช้ตัวนี้ (วัดจริง 2026-12-14)
+## ทำไมแม่นกว่า (วัดจริง 2026-12-14)
 
-ทดสอบกับคลิป H3 15 คลิปที่มีบทพูดต้นฉบับ วัด **อัตราตัวอักษรผิด (CER)** หลังตัดช่องว่าง/เครื่องหมาย — ยิ่งน้อยยิ่งดี
+ทดสอบกับคลิป 15 คลิปที่มีบทพูดต้นฉบับ วัด **อัตราตัวอักษรผิด (CER)** หลังตัดช่องว่าง/เครื่องหมาย — ยิ่งน้อยยิ่งดี
 
 | วิธี | ทีละคลิป | ไฟล์ยาว 5.5 นาที |
 |---|---:|---:|
-| Whisper large-v3-turbo แบบเดิม (VAD + timestamp) | 6.36% | **24.05%** (ข้ามเสียงพูดไปทั้งคลิป 2 คลิป) |
+| Whisper large-v3-turbo แบบปกติ (VAD + timestamp) | 6.36% | **24.05%** (ข้ามเสียงพูดไปทั้งท่อน) |
 | Whisper large-v3-turbo หั่นตามช่วงหยุด | – | 11.20% |
 | OpenThai ผ่าน transformers ของ iApp (ต้นฉบับ) | 2.51% | 2.51% |
-| **OpenThai แปลงเป็น faster-whisper + หั่นตามช่วงหยุด (ตัวนี้)** | **1.99%** | **2.38%** |
+| **OpenThai บน faster-whisper + หั่นตามช่วงหยุด (ตัวนี้)** | **1.99%** | **2.38%** |
 
-- แปลงโมเดลเป็น CTranslate2 แล้วรันแบบ int8 บน CPU: ผลเท่าต้นฉบับ (int8 กับ float32 ต่างกันไม่มีนัย) และไม่ต้องใช้ torch
-- **ต้องหั่นตามช่วงหยุดเอง** แล้วถอดทีละท่อน (≤ 28 วิ) แบบไม่ใช้ VAD และไม่ใช้ timestamp token
-  — ถ้าใช้ค่าเริ่มต้นของ faster-whisper (VAD + timestamp) ผิด 3.03% และบางคลิปผิด 17.7% เพราะ VAD ตัดเสียงพูดทิ้ง
-- วิธีหั่นลอกมาจาก `transcribe.py` ของ iApp และตรวจแล้วว่าจุดตัดตรงกันทุกจุด
-  (มีสำเนาอีก 2 ที่: `whisper-share\app\transcribe.py`, `voice-check\voice_check.py` — แก้ต้องแก้ให้เหมือนกัน)
+- โมเดลแปลงเป็น CTranslate2 แล้วรันแบบ int8 บน CPU ผลเท่าต้นฉบับ และตอนถอดเสียงไม่ต้องใช้ torch
+- **หั่นเสียงตรงช่วงหยุด** เป็นท่อนละไม่เกิน 28 วิ แล้วถอดทีละท่อนแบบไม่ใช้ VAD และไม่ใช้ timestamp token
+  (ค่าเริ่มต้นของ faster-whisper ผิด 3.03% และบางคลิปผิด 17.7% เพราะ VAD ตัดเสียงพูดทิ้ง) — วิธีหั่นลอกจาก `transcribe.py` ของ iApp
+- ใช้ผลแค่ segment แรกของแต่ละท่อน: เมื่อเปิด word_timestamps faster-whisper จะถอดหางท่อนซ้ำ
+  แล้วแต่งคำขึ้นมาเอง ("อืม อืม อือฮึ", "ค่ะ สวัสดี") — เจอ 14 จาก 15 คลิป
 
-ข้อจำกัดที่รู้แล้ว
-- เสียงทดสอบทั้งหมดเป็นเสียง H3 ที่สะอาด **ยังไม่ได้วัดกับเสียงคนจริงที่มีเสียงรบกวน / หลายคนพูดพร้อมกัน**
-- ไม่แยกผู้พูด (ไม่บอกว่าใครพูด)
-- คำที่ออกเสียงเพี้ยนนิดเดียว โมเดลมักถอดเป็นคำที่ถูก (เจอจริง: H3 พูด ประเภท เพี้ยน เจ้าของได้ยิน แต่ OpenThai ถอดว่า ประเภท
-  ส่วน Whisper ถอดเป็น ประเทพ) — ใช้ตรวจว่า "พูดถูกไหม" ได้ไม่ 100% (งานนั้นใช้ `tools\voice-check` + หูคน)
-- ภาษาอื่นนอกจากไทย/อังกฤษ → `--model large-v3-turbo`
+**ข้อจำกัด**
+- เสียงทดสอบเป็นเสียงพูดที่สะอาด **ยังไม่ได้วัดกับเสียงที่มีเสียงรบกวนมาก / หลายคนพูดพร้อมกัน**
+- คำที่ออกเสียงเพี้ยนนิดเดียว โมเดลมักถอดเป็นคำที่ถูก — ใช้ตรวจว่า "พูดถูกไหม" ได้ไม่ 100%
+- OpenThai ฝึกมาสำหรับไทย/อังกฤษ ภาษาอื่นใช้ `--model large-v3-turbo`
 
----
-
-## 4. ไฟล์และของที่ต้องมี
-
-| อะไร | อยู่ที่ |
-|---|---|
-| ตัวโปรแกรม | `tools\thai-asr\thai_asr.py` |
-| ตัวเรียกสำหรับลากไฟล์ | `tools\thai-asr\ThaiASR.bat` |
-| Python + package | `D:\Comfy-Desktop\ComfyUI-Shared\output\openthai-asr\venv\` |
-| โมเดล (CTranslate2, 1.6 GB) | `D:\Comfy-Desktop\ComfyUI-Shared\output\openthai-asr\ct2_model\` |
-| ผล (เมื่อไฟล์ต้นฉบับอยู่ใน repo) | `D:\Comfy-Desktop\ComfyUI-Shared\output\thai-asr\` |
-| วิธีสร้าง venv + แปลงโมเดลใหม่ทั้งหมด | `tools\openthai-share\README.md` |
-
-ย้ายที่ได้ด้วยตัวแปร: `THAI_ASR_PY` (python.exe สำหรับ .bat) · `THAI_ASR_MODEL_DIR` (โฟลเดอร์โมเดล) · `THAI_ASR_OUT`
-
-**สัญญาอนุญาตของโมเดล:** OpenThai Community License 1.1 — ใช้ส่วนตัวและธุรกิจที่รายได้รวมไม่เกิน 10 ล้านดอลลาร์ต่อปีได้ฟรี
-ถ้าส่งโมเดลต่อให้คนอื่นต้องแนบ LICENSE + NOTICE (อยู่ใน `output\openthai-asr\hf_model\`) และบอกว่าแก้อะไร
-
-## 5. ความเร็ว (CPU int8, เครื่องนี้ · วัด 2026-12-14)
+## ความเร็ว (CPU int8 · วัดบนเครื่องผู้พัฒนา)
 | เสียง | ใช้เวลา |
 |---|---:|
 | คลิป 20–24 วิ | ~9 วิ (รวมโหลดโมเดล ~4 วิ) |
 | ไฟล์ 5 นาที 27 วิ | 132 วิ |
 
-≈ **25 วินาทีต่อเสียง 1 นาที** — ชั่วโมงละ ~25 นาที ถ้ามีงานอื่นกิน CPU อยู่ (เช่น ComfyUI) จะช้าลงได้ถึง 2–3 เท่า
+≈ **25 วินาทีต่อเสียง 1 นาที** — เครื่องที่ CPU น้อยกว่าหรือมีงานอื่นกิน CPU อยู่จะช้ากว่านี้
 
-## 6. รายละเอียดที่ควรรู้ตอนแก้โค้ด
-- โมเดลให้ "คำ" มาเป็นเศษตัวอักษร (ใ / คร / ว / ่ / า) และเวลาต่อกันสนิท — ช่วงหยุดพูดถูกรวมเข้าไปในเวลาของตัวถัดไป
-  สคริปต์จึง (1) รวมเศษเป็นคำจริงด้วยตัวตัดคำของ `tools\thai-reading` (ถ้าโหลดไม่ได้ใช้กลุ่มตัวอักษรแทน)
-  (2) หาช่วงเงียบจากระดับเสียงจริง แล้วใช้ขึ้นบรรทัด/ตัดซับ และขยับเวลาเริ่ม-จบของคำที่ติดช่วงเงียบ
-- จุดขึ้นบรรทัดบางที่คลาดไปหนึ่งคำ ("เพื่อนบางคนตอน / เรามีปัญหา") เพราะเวลาของโมเดลเองคลาด — ข้อความไม่หาย แค่ตัดผิดที่
-- ทุกท่อนใช้ผลแค่ segment แรก — segment ที่เหลือคือการถอดหางท่อนซ้ำที่ faster-whisper ทำเองเมื่อเปิด word_timestamps
-  และมันแต่งคำขึ้นมา (เจอ 14 จาก 15 คลิป) ห้ามเอาออก
+## สัญญาอนุญาต
+- **โมเดล:** OpenThai Community License 1.1 (iApp) — ใช้ส่วนตัวและธุรกิจที่รายได้รวมไม่เกิน 10 ล้านดอลลาร์ต่อปีได้ฟรี
+  อ่านเงื่อนไขเต็มใน `model/LICENSE` และ `model/NOTICE` หลังติดตั้ง · ถ้าส่งโมเดลต่อต้องแนบสองไฟล์นี้และบอกว่าแก้อะไร
+- **faster-whisper:** MIT
+
+---
+
+## สำหรับเครื่องของผู้พัฒนา (X3DPC)
+
+> เจ้าของสั่ง 2026-12-14: ถอดเสียงพูด (ไทยเป็นหลัก) ในเครื่องนี้ให้ใช้ตัวนี้ — ทั้งคนที่ลากไฟล์เอง และ AI ที่ทำงานให้
+> อย่าเขียนตัวถอดเสียงใหม่ และอย่าเรียก `WhisperModel("large-v3-turbo")` เองกับเสียงไทย
+
+- โค้ดอยู่ที่ `D:\AntigravityRepo\tools\thai-asr\` (sync กับ Google Drive เก็บแค่โค้ด) — **ห้ามติดตั้ง `.venv` / `model` ในนี้**
+- Python: `D:\Comfy-Desktop\ComfyUI-Shared\output\openthai-asr\venv\Scripts\python.exe` (`.bat` ใช้ตัวนี้เมื่อไม่มี `.venv`)
+- โมเดล: `D:\Comfy-Desktop\ComfyUI-Shared\output\openthai-asr\ct2_model\` (โปรแกรมหาเองเมื่อไม่มี `./model`)
+- ถ้าไฟล์ต้นฉบับอยู่ใน `D:\AntigravityRepo` และไม่ได้ใส่ `--out-dir` ผลจะไปที่
+  `D:\Comfy-Desktop\ComfyUI-Shared\output\thai-asr\<path เดิม>\` (เฉพาะเมื่อโค้ดรันจาก `D:\AntigravityRepo`)
+- งานเฉพาะทาง: ตรวจเสียงพากย์เทียบบท → `tools\voice-check` · ชุดพกพาส่งเพื่อน →
+  `output\whisper-share\OpenThaiASR.zip` (สร้างด้วย `tools\whisper-share\build.py --openthai`)
 - `split_at_pauses` มีสำเนา 3 ที่ (ที่นี่, `voice-check`, `whisper-share\app\transcribe.py`) แก้ต้องแก้ให้เหมือนกัน
